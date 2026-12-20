@@ -1,0 +1,104 @@
+<header class="bar">
+  <a routerLink="/" class="icon-btn" aria-label="Back">←</a>
+  <span class="title">{{ mode() === 'mistakes' ? 'Review: three forms' : 'All three forms' }}</span>
+  <span class="counter">{{ done().length }}/{{ total() }}</span>
+</header>
+<div class="progress"><div class="progress__fill" [style.width.%]="progress()"></div></div>
+
+@if (total() === 0) {
+  <section class="empty">
+    <p>No mistakes to review 🎉</p>
+    <a routerLink="/forms/all" class="btn btn--primary">Practice all verbs</a>
+  </section>
+} @else if (finished()) {
+  <section class="summary">
+    <h2>Done!</h2>
+    <p class="score">{{ correctCount() }} / {{ total() }}</p>
+    @if (wrong().length) {
+      <h3>Mistakes</h3>
+      <ul class="wrong-list">
+        @for (r of wrong(); track $index) {
+          <li>
+            <b>{{ r.verb.base }}</b> — {{ r.verb.past }} — {{ r.verb.participle }}
+            <small>
+              {{ r.verb.ru }}:
+              @for (s of steps; track s) {
+                @if (!r.results[s]?.correct) {
+                  <s>{{ r.results[s]?.given }}</s>&nbsp;
+                }
+              }
+            </small>
+          </li>
+        }
+      </ul>
+    }
+    <div class="actions">
+      <button class="btn btn--primary" (click)="start()">Try again</button>
+      @if (mistakes.count()) {
+        <a routerLink="/forms/mistakes" class="btn" (click)="mode() === 'mistakes' && start()">Mistakes ({{ mistakes.count() }})</a>
+      }
+      <a routerLink="/" class="btn btn--ghost">Home</a>
+    </div>
+  </section>
+} @else if (verb(); as v) {
+  <section class="card" [class.ok]="verbDone() && done().at(-1)?.correct" [class.bad]="verbDone() && !done().at(-1)?.correct">
+    <p class="ru">{{ v.ru }}</p>
+    <div class="forms">
+      @for (s of steps; track s; let i = $index) {
+        @let r = results()[s];
+        <div class="form" [class.form--hidden]="i === step()" [class.form--ok]="r?.correct" [class.form--bad]="r && !r.correct">
+          <span class="form__label">{{ labels[s] }}</span>
+          @if (r) {
+            <span class="form__value">
+              {{ v[s] }}
+              @if (!r.correct && r.given !== '—') {
+                <s class="given">{{ r.given }}</s>
+              }
+            </span>
+          } @else {
+            <span class="form__value form__value--q">{{ i === step() ? '?' : '…' }}</span>
+          }
+        </div>
+      }
+    </div>
+    @if (speech.canSpeak && verbDone()) {
+      <button class="icon-btn speak" (click)="speakVerb(v)" aria-label="Pronounce">🔊</button>
+    }
+  </section>
+
+  <div class="mode-toggle" role="tablist">
+    <button [class.active]="inputMode.mode() === 'choice'" (click)="inputMode.set('choice')">☑️ Choose</button>
+    <button [class.active]="inputMode.mode() === 'type'" (click)="inputMode.set('type')">⌨️ Type / 🎤</button>
+  </div>
+
+  @if (verbDone()) {
+    <div class="feedback" [class.ok]="done().at(-1)?.correct" [class.bad]="!done().at(-1)?.correct">
+      {{ done().at(-1)?.correct ? '✅ All correct!' : '❌ Check the forms above' }}
+    </div>
+    <button class="btn btn--primary btn--block" (click)="next()">Next →</button>
+  } @else if (inputMode.mode() === 'type') {
+    <form class="answer" (ngSubmit)="submit()">
+      <input
+        name="answer"
+        [(ngModel)]="value"
+        [placeholder]="labels[field()!] + '…'"
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+        enterkeyhint="done"
+      />
+      @if (speech.canListen) {
+        <button type="button" class="icon-btn mic" [class.listening]="speech.listening()" (click)="listen()" aria-label="Speak">🎤</button>
+      }
+      <button type="submit" class="btn btn--primary">OK</button>
+    </form>
+    <button class="btn btn--ghost btn--block" (click)="skip()">I don't know</button>
+  } @else {
+    <div class="options">
+      @for (o of options(); track o) {
+        <button class="btn option" (click)="submit(o)">{{ o }}</button>
+      }
+    </div>
+  }
+}

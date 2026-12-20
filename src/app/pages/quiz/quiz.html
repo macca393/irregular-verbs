@@ -1,0 +1,95 @@
+<header class="bar">
+  <a routerLink="/" class="icon-btn" aria-label="Back">←</a>
+  <span class="title">{{ mode() === 'mistakes' ? 'Review mistakes' : 'All verbs' }}</span>
+  <span class="counter">{{ answers().length }}/{{ total() }}</span>
+</header>
+<div class="progress"><div class="progress__fill" [style.width.%]="progress()"></div></div>
+
+@if (total() === 0) {
+  <section class="empty">
+    <p>No mistakes to review 🎉</p>
+    <a routerLink="/quiz/all" class="btn btn--primary">Practice all verbs</a>
+  </section>
+} @else if (finished()) {
+  <section class="summary">
+    <h2>Done!</h2>
+    <p class="score">{{ correctCount() }} / {{ total() }}</p>
+    @if (wrong().length) {
+      <h3>Mistakes</h3>
+      <ul class="wrong-list">
+        @for (a of wrong(); track $index) {
+          <li>
+            <b>{{ a.question.verb.base }}</b> — {{ a.question.verb.past }} — {{ a.question.verb.participle }}
+            <small>{{ labels[a.question.hidden] }}: <s>{{ a.given }}</s> → {{ a.question.verb[a.question.hidden] }}</small>
+          </li>
+        }
+      </ul>
+    }
+    <div class="actions">
+      <button class="btn btn--primary" (click)="start()">Try again</button>
+      @if (mistakes.count()) {
+        <a routerLink="/quiz/mistakes" class="btn" (click)="mode() === 'mistakes' && start()">Mistakes ({{ mistakes.count() }})</a>
+      }
+      <a routerLink="/" class="btn btn--ghost">Home</a>
+    </div>
+  </section>
+} @else if (current(); as q) {
+  <section class="card" [class.ok]="lastAnswer()?.correct" [class.bad]="lastAnswer() && !lastAnswer()!.correct">
+    <div class="forms">
+      @for (f of fields; track f) {
+        <div class="form" [class.form--hidden]="f === q.hidden" [class.form--ru]="f === 'ru'">
+          <span class="form__label">{{ labels[f] }}</span>
+          @if (f === q.hidden && !lastAnswer()) {
+            <span class="form__value form__value--q">?</span>
+          } @else {
+            <span class="form__value">{{ q.verb[f] }}</span>
+          }
+        </div>
+      }
+    </div>
+    @if (speech.canSpeak) {
+      <button class="icon-btn speak" (click)="speakVerb(q.verb)" aria-label="Pronounce">🔊</button>
+    }
+  </section>
+
+  <div class="mode-toggle" role="tablist">
+    <button [class.active]="inputMode.mode() === 'choice'" (click)="inputMode.set('choice')">☑️ Choose</button>
+    <button [class.active]="inputMode.mode() === 'type'" (click)="inputMode.set('type')">⌨️ Type / 🎤</button>
+  </div>
+
+  @if (lastAnswer(); as a) {
+    <div class="feedback" [class.ok]="a.correct" [class.bad]="!a.correct">
+      @if (a.correct) {
+        <span>✅ Correct!</span>
+      } @else {
+        <span>❌ Correct answer: <b>{{ q.verb[q.hidden] }}</b>@if (a.given !== '—') { <small> (you: {{ a.given }})</small> }</span>
+      }
+    </div>
+    <button class="btn btn--primary btn--block" (click)="next()">Next →</button>
+  } @else if (inputMode.mode() === 'type') {
+    <form class="answer" (ngSubmit)="submit()">
+      <input
+
+        name="answer"
+        [(ngModel)]="value"
+        [placeholder]="labels[q.hidden] + '…'"
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+        enterkeyhint="done"
+      />
+      @if (speech.canListen && q.hidden !== 'ru') {
+        <button type="button" class="icon-btn mic" [class.listening]="speech.listening()" (click)="listen()" aria-label="Speak">🎤</button>
+      }
+      <button type="submit" class="btn btn--primary">OK</button>
+    </form>
+    <button class="btn btn--ghost btn--block" (click)="skip()">I don't know</button>
+  } @else {
+    <div class="options">
+      @for (o of q.options; track o) {
+        <button class="btn option" (click)="submit(o)">{{ o }}</button>
+      }
+    </div>
+  }
+}
